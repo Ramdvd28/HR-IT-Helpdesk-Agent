@@ -10,7 +10,7 @@ function add(parent, tag, text, cls='') {
   return item;
 }
 fetch('/health').then(r=>r.json()).then(r=>el('#mode').textContent='Demo · E001 · '+r.mode).catch(()=>state.textContent='Offline');
-for (const q of ['How do I request annual leave?', 'What is my leave balance?', 'How do I connect to VPN?', 'Open a device ticket']) {
+for (const q of ['How do I request annual leave?', 'What is my leave balance?', 'What is my department?', 'How do I connect to VPN?', 'Open a device ticket']) {
   add(el('#examples'),'button',q).onclick=()=>send(q);
 }
 async function send(text, token) {
@@ -60,13 +60,13 @@ if(!synth){speak.disabled=true;el('#stop').textContent='Playback unsupported'}
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!Recognition || !window.isSecureContext){
   mic.disabled=true;
-  el('#note').textContent='Speech recognition unavailable. Type instead or try Chrome on localhost. Use fictional data only.';
+  el('#note').textContent='Browser recognition unavailable. Try Local mic or type. Use fictional data only.';
 } else {
   const rec=new Recognition();
   rec.lang='en-US';
   rec.onresult=e=>{field.value=e.results[0][0].transcript;state.textContent='Check the transcript and press Send.'};
   rec.onerror=()=>state.textContent='Recognition unavailable. Try Local mic or type.';
-  rec.onend=()=>{listening=false;mic.textContent='Mic';if(state.textContent==='Listening…')state.textContent='No transcript. Try Local mic or type.'};
+  rec.onend=()=>{listening=false;mic.textContent='Browser mic';if(state.textContent==='Listening…')state.textContent='No transcript. Try Local mic or type.'};
   mic.onclick=()=>{
     if(listening){rec.stop();return}
     synth?.cancel();

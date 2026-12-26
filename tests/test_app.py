@@ -203,6 +203,22 @@ def test_contraction():
     assert safety.classify("what's my department")[0] == "get_employee_department"
 
 
+@pytest.mark.parametrize(
+    "text", ["wat is my department", "Whats my department?", "wht is my department"]
+)
+def test_department_wording(text):
+    q = safety.normalize(text)
+    assert safety.guard(q) is None
+    assert safety.classify(q) == ("get_employee_department", "")
+
+
+def test_typo_does_not_override_scope():
+    assert ask("wat is my department for E002").json()["status"] == "refused"
+    assert (
+        ask("wat is my department and open a ticket").json()["status"] == "unavailable"
+    )
+
+
 def test_failed_entailment(monkeypatch):
     doc = rag.chunks()["VPN"]
 

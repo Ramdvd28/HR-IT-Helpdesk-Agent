@@ -4,6 +4,9 @@ import psycopg
 
 
 def connect(role):
+    port = os.getenv("DB_PORT", "5432")
+    if role == "policy_reader":
+        port = os.getenv("POLICY_DB_PORT", port)
     password = {
         "postgres": "POSTGRES_PASSWORD",
         "desk_tools": "TOOL_PASSWORD",
@@ -11,7 +14,7 @@ def connect(role):
     }[role]
     return psycopg.connect(
         host=os.getenv("DB_HOST", "127.0.0.1"),
-        port=int(os.getenv("DB_PORT", "5432")),
+        port=int(port),
         user=role,
         password=os.environ[password],
         dbname="helpdesk",

@@ -16,6 +16,19 @@ py -3.11 -m venv .venv
 
 Open [the helpdesk](http://127.0.0.1:8000). Stop with Ctrl+C. Each invocation creates a fresh temporary cluster on loopback port 55453 with random credentials. Tickets disappear on exit. No existing database or API key is needed. The launcher forces offline mode. On Linux use python3.11 and .venv/bin/python with PostgreSQL binaries on PATH.
 
+## Live Windows demo without Docker
+
+Use the Python environment above and Node.js 22. From the project root run these commands once. Skip the configuration helper if you already have a .env file.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/configure.py
+npm.cmd install --prefix . --no-save --no-package-lock --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0 @electric-sql/pglite-socket@0.3.5
+```
+
+Set GEMINI_API_KEY in .env locally. Use CHAT_MODEL=gemini-3.1-flash-lite and EMBED_MODEL=gemini-embedding-2. Run `.\.venv\Scripts\python.exe scripts/demo.py --live` and open [the live demo](http://127.0.0.1:8001) after startup. This flag selects Gemini regardless of MODE. Each launch embeds seven fictional passages and may use paid quota. Stop with Ctrl+C.
+
+The optional launcher keeps employee records and tickets in native PostgreSQL on loopback port 55454. Only fictional policy passages and vectors use an in-memory PGlite instance with pgvector on 55455. This local policy socket has no access controls. Use it only on a trusted single-user machine. Each demo has separate temporary tickets. Use Compose for the standard PostgreSQL deployment with role separation.
+
 ## Docker Compose and Gemini
 
 Use Docker with Compose v2, Python for the configuration helper, and a free port 8000. The first command generates random local credentials and refuses to overwrite .env.
@@ -29,7 +42,7 @@ docker compose ps
 
 Wait for setup to load seven sections. Open the same URL. The database stays on the private Compose network. Stop with `docker compose down`. The named volume retains credentials and tickets. Keep the same .env with that volume.
 
-For live retrieval, edit the ignored .env locally. Set `MODE=gemini` and fill GEMINI_API_KEY. Use a key with access to [Gemini Embedding 2](https://ai.google.dev/gemini-api/docs/embeddings) and [Gemini 3.6 Flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash), or configure compatible model IDs. Requests may incur charges. Run `docker compose down` and `docker compose up --build -d` to re-ingest. Check the setup log and ask “How do I reset my password?” Expect the IT Guide citation. If setup fails, check key permissions, model availability and quotas. Restore offline mode and repeat the restart to operate without Gemini. The application does not silently substitute offline answers during outages.
+For live retrieval, edit the ignored .env locally. Set `MODE=gemini` and fill GEMINI_API_KEY. Use a key with access to [Gemini Embedding 2](https://ai.google.dev/gemini-api/docs/embeddings) and [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite), or configure compatible model IDs. Requests may incur charges. Run `docker compose down` and `docker compose up --build -d` to re-ingest. Check the setup log and ask “How do I reset my password?” Expect the IT Guide citation. If setup fails, check key permissions, model availability and quotas. Restore offline mode and repeat the restart to operate without Gemini. The application does not silently substitute offline answers during outages.
 
 Only fictional policy text and recognized policy questions go to Gemini. Browser speech services may transmit audio separately. Do not submit real employee data, passwords or secrets.
 
@@ -75,7 +88,7 @@ flowchart TD
 
 Chat returns status, answer, citations and an optional draft token. Refusals and unavailable answers use HTTP 200. Invalid chat input returns 422. Dependency failures and unusable confirmations return 503 with a generic message. Verify ticket state with IT if a response was lost.
 
-Enable **Read aloud** before sending. **Mic** uses browser speech recognition where available. **Local mic** captures audio in the browser and sends a short clip to the local PocketSphinx decoder. Click Finish, review the transcript and press Send. Both routes use the same chat validation. Stop speech cancels playback. Use localhost or HTTPS, grant microphone access and use text if speech is unsupported or inaccurate. English recognition quality varies.
+Enable **Read aloud** before sending. **Local mic** captures audio in the browser and sends a short clip to the local PocketSphinx decoder. Click Finish, review the transcript and press Send. **Browser mic** uses Web Speech where available. Both routes use the same chat validation. Stop speech cancels playback. Use localhost or HTTPS, grant microphone access and use text if speech is unsupported or inaccurate. English recognition quality varies.
 
 ## Verification
 
@@ -85,9 +98,10 @@ Enable **Read aloud** before sending. **Mic** uses browser speech recognition wh
 | --- | --- |
 | Native Python 3.11.9 and PostgreSQL 18.6, scripts/demo.py --test | 25 passed, 1 skipped because native pgvector was absent. 15/15 evaluation questions passed |
 | Separate test_vector_path run | 1 passed on temporary PGlite with pgvector, using fixture embeddings and a stub support decision |
-| Google SDK contract | Local HTTP fixture exercised batched embedding serialization and structured inference parsing. No live Gemini call |
+| Google SDK contract | Local HTTP fixture exercised batched embedding serialization and structured inference parsing |
+| Live Gemini smoke checks | Gemini Embedding 2 indexed seven sections. Gemini 3.1 Flash-Lite and pgvector returned cited answers for password resets, annual leave and VPN. VPN returned HTTP 503 twice before a successful retry. Availability and quota can vary |
 | Chrome on localhost | Mobile-width citation rendered. Confirming a device ticket created ticket #1 in a disposable database |
-| Voice | Browser Web Speech recognition returned no transcript. Local mic with synthetic WAV input transcribed “what is my department”. MCP returned “Your department is Engineering.” Browser synthesis emitted its end event. Human microphone and audible playback remain to be checked |
+| Voice | Web Speech recognition was unavailable in one browser. Local mic with synthetic WAV input transcribed “what is my department”. MCP returned “Your department is Engineering.” Browser synthesis emitted its end event. The user also reported hearing the answer during a manual microphone check |
 | [GitHub Actions on Ubuntu](https://github.com/Ramdvd28/HR-IT-Helpdesk-Agent/actions/runs/51942107867) | Docker build, Compose startup and HTTP health check passed. All 26 pytest tests passed with PostgreSQL 16 and pgvector, including the fixture-based vector test. Offline acceptance passed 15/15 |
 | Packaging | pip check passed. Linux x86-64 wheels downloaded for the pins. The public repository was cloned and checked against the local commit |
 

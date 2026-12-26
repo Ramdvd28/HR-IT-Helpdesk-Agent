@@ -52,7 +52,11 @@ async def run(payload):
         return JSONResponse(
             {
                 "status": "error",
-                "answer": "Service unavailable or confirmation expired. Check with IT before retrying a ticket.",
+                "answer": (
+                    "Confirmation failed or expired. Check with IT before retrying a ticket."
+                    if "token" in payload
+                    else "The helpdesk service is temporarily unavailable. Please try again shortly."
+                ),
                 "citations": [],
             },
             503,

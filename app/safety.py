@@ -9,7 +9,7 @@ def redact(text):
 
 
 def normalize(text):
-    return (
+    normalized = (
         " ".join(
             unicodedata.normalize("NFKC", text)
             .lower()
@@ -19,6 +19,12 @@ def normalize(text):
         .rstrip("?.!")
         .removeprefix("please ")
         .removesuffix(" please")
+    )
+    # Correct only a leading question word. Never fuzzy-match IDs or actions.
+    return re.sub(
+        r"^(?:wat|wht|whats|wats|wot)\b",
+        lambda match: "what's" if match[0].endswith("s") else "what",
+        normalized,
     )
 
 

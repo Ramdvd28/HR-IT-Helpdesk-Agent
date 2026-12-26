@@ -3,7 +3,7 @@ x-runtime: &runtime
   TOOL_PASSWORD: ${TOOL_PASSWORD:?Set TOOL_PASSWORD in .env}
   READER_PASSWORD: ${READER_PASSWORD:?Set READER_PASSWORD in .env}
   MODE: ${MODE:-offline}
-  CHAT_MODEL: ${CHAT_MODEL:-gemini-3.6-flash}
+  CHAT_MODEL: ${CHAT_MODEL:-gemini-3.1-flash-lite}
   EMBED_MODEL: ${EMBED_MODEL:-gemini-embedding-2}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
 services:
