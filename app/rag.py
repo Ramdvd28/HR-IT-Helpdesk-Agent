@@ -47,7 +47,16 @@ def provider():
     from google import genai
 
     return genai.Client(
-        api_key=os.environ["GEMINI_API_KEY"], http_options={"timeout": 15000}
+        api_key=os.environ["GEMINI_API_KEY"],
+        http_options={
+            "timeout": 15000,
+            "retry_options": {
+                "attempts": 2,
+                "initial_delay": 0.4,
+                "max_delay": 1.0,
+                "http_status_codes": [500, 502, 503, 504],
+            },
+        },
     )
 
 

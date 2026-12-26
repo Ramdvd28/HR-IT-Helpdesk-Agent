@@ -10,7 +10,7 @@ from pydantic import Field
 from .contracts import Confirmation, Strict
 from .graph import Reply, graph
 from .rag import model
-from .speech import router
+from .speech import router, voice_ready
 
 app = FastAPI(title="Helpdesk Agent AI")
 app.add_middleware(
@@ -41,7 +41,7 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"mode": model(), "status": "running"}
+    return {"mode": model(), "status": "running", "local_voice": voice_ready()}
 
 
 async def run(payload):

@@ -10,6 +10,7 @@ Use Python 3.11 and PostgreSQL with the command-line tools. The launcher checks 
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe scripts/voice_model.py
 .\.venv\Scripts\python.exe scripts/demo.py --test
 .\.venv\Scripts\python.exe scripts/demo.py
 ```
@@ -50,7 +51,7 @@ Only fictional policy text and recognized policy questions go to Gemini. Browser
 
 ```mermaid
 flowchart TD
-  UI[Text or reviewed voice transcript] --> API[FastAPI validation]
+  UI[Text or final voice transcript] --> API[FastAPI validation]
   API --> G[LangGraph scope and injection checks]
   G --> I{Full question matches an intent?}
   I -->|Policy| R[Section lookup or Gemini embedding and pgvector top 3]
@@ -88,7 +89,9 @@ flowchart TD
 
 Chat returns status, answer, citations and an optional draft token. Refusals and unavailable answers use HTTP 200. Invalid chat input returns 422. Dependency failures and unusable confirmations return 503 with a generic message. Verify ticket state with IT if a response was lost.
 
-Enable **Read aloud** before sending. **Local mic** captures audio in the browser and sends a short clip to the local PocketSphinx decoder. Click Finish, review the transcript and press Send. **Browser mic** uses Web Speech where available. Both routes use the same chat validation. Stop speech cancels playback. Use localhost or HTTPS, grant microphone access and use text if speech is unsupported or inaccurate. English recognition quality varies.
+**Local mic** uses Whisper base.en on the local CPU. Run `python scripts/voice_model.py` once from the repository root before starting native or Compose mode. This optional download verifies SHA-256 hashes for the [pinned English model](https://huggingface.co/Systran/faster-whisper-base.en/tree/3d3d5dee26484f91867d81cb899cfcf72b96be6c). Compose mounts .models read-only. No model weights are committed. Without the model you can type or use **Browser mic** if Web Speech is available.
+
+Use localhost or HTTPS, grant microphone access and enable **Read aloud**. Click **Local mic**, ask one short question, then pause for about a second or click **Finish**. The app submits the completed transcript automatically. Click **Cancel recording** to discard it. Speech detection can miss quiet speakers or stop during long pauses. The recording limit is 9.5 seconds. Short clips go to the local server for in-memory recognition. Browser mic may use the browser vendor’s speech service. Both submit through the same chat validation. A ticket still requires a click on **Confirm ticket**. **Stop speech** cancels playback.
 
 ## Verification
 
@@ -101,11 +104,13 @@ Enable **Read aloud** before sending. **Local mic** captures audio in the browse
 | Google SDK contract | Local HTTP fixture exercised batched embedding serialization and structured inference parsing |
 | Live Gemini smoke checks | Gemini Embedding 2 indexed seven sections. Gemini 3.1 Flash-Lite and pgvector returned cited answers for password resets, annual leave and VPN. VPN returned HTTP 503 twice before a successful retry. Availability and quota can vary |
 | Chrome on localhost | Mobile-width citation rendered. Confirming a device ticket created ticket #1 in a disposable database |
-| Voice | Web Speech recognition was unavailable in one browser. Local mic with synthetic WAV input transcribed “what is my department”. MCP returned “Your department is Engineering.” Browser synthesis emitted its end event. The user also reported hearing the answer during a manual microphone check |
+| Voice with Whisper | Headless Chrome with synthetic microphone audio transcribed “How do I request annual leave?” exactly, posted once to /chat, displayed HR Handbook / Annual leave and emitted the speech synthesis end event. The synthetic injection was refused. A synthetic device ticket request stopped at confirmation. Human microphone accuracy on this updated recognizer is unverified |
 | [GitHub Actions on Ubuntu](https://github.com/Ramdvd28/HR-IT-Helpdesk-Agent/actions/runs/51942107867) | Docker build, Compose startup and HTTP health check passed. All 26 pytest tests passed with PostgreSQL 16 and pgvector, including the fixture-based vector test. Offline acceptance passed 15/15 |
 | Packaging | pip check passed. Linux x86-64 wheels downloaded for the pins. The public repository was cloned and checked against the local commit |
 
-Run `python -m pytest -q -rs` without a database for unit tests. For integration use the native command above or these commands on a disposable **offline** Compose instance. The integration suite writes a ticket and temporarily replaces policy rows for the vector fixture.
+See the [five live API results](LIVE_CHECK.md). To regenerate them run `python scripts/live_check.py` against the running port 8001 demo. The first run passed 3/5 because a nine-second provider timeout was rejected. After setting a 15-second per-request timeout the rerun passed 5/5. Policy retrieval has a 25-second response deadline and a maximum of two SDK attempts per request for transient server failures. No fallback to fabricated or uncited answers occurs.
+
+Run `python -m pytest -q -rs` without a database for unit tests and `node --test tests/voice.test.cjs` for speech callback tests. For integration use the native command above or these commands on a disposable **offline** Compose instance. The integration suite writes a ticket and temporarily replaces policy rows for the vector fixture.
 
 ```sh
 docker compose run --rm --no-deps -e INTEGRATION=1 setup python -m pytest -q -rs

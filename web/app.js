@@ -9,15 +9,21 @@ function add(parent, tag, text, cls='') {
   parent.append(item);
   return item;
 }
-fetch('/health').then(r=>r.json()).then(r=>el('#mode').textContent='Demo · E001 · '+r.mode).catch(()=>state.textContent='Offline');
+window.addEventListener('DOMContentLoaded',()=>{
+  fetch('/health').then(r=>r.json()).then(r=>{
+    el('#mode').textContent='Demo · E001 · '+r.mode;
+    if(r.local_voice===false) disableLocalVoice();
+  }).catch(()=>state.textContent='Offline');
+});
 for (const q of ['How do I request annual leave?', 'What is my leave balance?', 'What is my department?', 'How do I connect to VPN?', 'Open a device ticket']) {
   add(el('#examples'),'button',q).onclick=()=>send(q);
 }
-async function send(text, token) {
+async function send(text, token, voiceInput = false) {
   if(busy || listening || !text.trim()) return;
   busy=true;
   synth?.cancel();
-  field.value='';
+  if (!voiceInput) field.value='';
+  el('#local').disabled=true;
   el('#send').disabled=true;
   mic.disabled=true;
   add(log,'article',text,'user');
@@ -48,6 +54,7 @@ async function send(text, token) {
     state.textContent='Connection failed. Check with IT before retrying a ticket.';
   } finally {
     busy=false;
+    el('#local').disabled=!localAvailable;
     el('#send').disabled=false;
     mic.disabled=!Recognition || !window.isSecureContext;
     log.scrollTop=log.scrollHeight;
@@ -64,13 +71,25 @@ if(!Recognition || !window.isSecureContext){
 } else {
   const rec=new Recognition();
   rec.lang='en-US';
-  rec.onresult=e=>{field.value=e.results[0][0].transcript;state.textContent='Check the transcript and press Send.'};
-  rec.onerror=()=>state.textContent='Recognition unavailable. Try Local mic or type.';
-  rec.onend=()=>{listening=false;mic.textContent='Browser mic';if(state.textContent==='Listening…')state.textContent='No transcript. Try Local mic or type.'};
+  let finalText='', accepting=false;
+  rec.onresult=e=>{
+    const result=e.results[e.resultIndex];
+    if(accepting && result.isFinal) finalText=result[0].transcript.trim();
+  };
+  rec.onerror=()=>{accepting=false;finalText='';state.textContent='Recognition unavailable. Try Local mic or type.'};
+  rec.onend=()=>{
+    accepting=false;
+    listening=false;
+    mic.textContent='Browser mic';
+    const text=finalText;
+    finalText='';
+    if(text) send(text,null,true);
+    else if(state.textContent==='Listening…') state.textContent='No transcript. Try Local mic or type.';
+  };
   mic.onclick=()=>{
     if(listening){rec.stop();return}
     synth?.cancel();
-    try{rec.start();listening=true;mic.textContent='Finish';state.textContent='Listening…'}
+    try{finalText='';rec.start();accepting=true;listening=true;mic.textContent='Finish';state.textContent='Listening…'}
     catch{state.textContent='Recognition unavailable. Type instead.'}
   };
 }

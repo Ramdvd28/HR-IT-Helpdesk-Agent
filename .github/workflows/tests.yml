@@ -8,6 +8,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node --test tests/voice.test.cjs
       - name: Generate disposable credentials
         run: |
           for key in POSTGRES_PASSWORD TOOL_PASSWORD READER_PASSWORD; do

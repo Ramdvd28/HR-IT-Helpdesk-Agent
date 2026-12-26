@@ -21,11 +21,19 @@ def normalize(text):
         .removesuffix(" please")
     )
     # Correct only a leading question word. Never fuzzy-match IDs or actions.
-    return re.sub(
+    normalized = re.sub(
         r"^(?:wat|wht|whats|wats|wot)\b",
         lambda match: "what's" if match[0].endswith("s") else "what",
         normalized,
     )
+    return {
+        "password reset instructions": "how do i reset my password",
+        "how do i apply for leave": "how do i apply for annual leave",
+        "i need to reset my password": "how do i reset my password",
+        "what is the annual leave allowance": "annual leave policy",
+        "my vpn is not connecting": "my vpn is not working",
+        "my vpn isn't connecting": "my vpn is not working",
+    }.get(normalized, normalized)
 
 
 def guard(q):

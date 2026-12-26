@@ -31,6 +31,8 @@ services:
   api:
     build: .
     environment: *runtime
+    volumes:
+      - ./.models:/desk/.models:ro
     depends_on:
       setup:
         condition: service_completed_successfully

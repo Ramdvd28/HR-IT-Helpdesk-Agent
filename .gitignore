@@ -7,3 +7,4 @@ __pycache__/
 *.wav
 .ruff_cache/
 node_modules/
+.models/

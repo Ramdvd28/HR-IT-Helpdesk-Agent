@@ -45,9 +45,12 @@ def classify(s):
 
 
 async def retrieve(s):
-    return {
-        "evidence": await asyncio.to_thread(rag.retrieve, s["question"], s["subject"])
-    }
+    async with asyncio.timeout(25):
+        return {
+            "evidence": await asyncio.to_thread(
+                rag.retrieve, s["question"], s["subject"]
+            )
+        }
 
 
 async def tool(s):
