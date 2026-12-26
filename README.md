@@ -88,7 +88,8 @@ Enable **Read aloud** before sending. **Mic** uses browser speech recognition wh
 | Google SDK contract | Local HTTP fixture exercised batched embedding serialization and structured inference parsing. No live Gemini call |
 | Chrome on localhost | Mobile-width citation rendered. Confirming a device ticket created ticket #1 in a disposable database |
 | Voice | Browser Web Speech recognition returned no transcript. Local mic with synthetic WAV input transcribed “what is my department”. MCP returned “Your department is Engineering.” Browser synthesis emitted its end event. Human microphone and audible playback remain to be checked |
-| Packaging | pip check passed. Linux x86-64 wheels downloaded for the pins. Docker build, Compose startup and hosted CI remain unverified |
+| [GitHub Actions on Ubuntu](https://github.com/Ramdvd28/HR-IT-Helpdesk-Agent/actions/runs/51942107867) | Docker build, Compose startup and HTTP health check passed. All 26 pytest tests passed with PostgreSQL 16 and pgvector, including the fixture-based vector test. Offline acceptance passed 15/15 |
+| Packaging | pip check passed. Linux x86-64 wheels downloaded for the pins. The public repository was cloned and checked against the local commit |
 
 Run `python -m pytest -q -rs` without a database for unit tests. For integration use the native command above or these commands on a disposable **offline** Compose instance. The integration suite writes a ticket and temporarily replaces policy rows for the vector fixture.
 
