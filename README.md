@@ -1,0 +1,113 @@
+# Helpdesk Agent AI
+
+A GoAified internship demo for a fictional employee. Ask a policy question, check your own leave or department, or confirm a support ticket. Policy answers quote one approved section. Employee answers come through the official Python MCP SDK.
+
+## Run locally on Windows
+
+Use Python 3.11 and PostgreSQL with the command-line tools. The launcher checks PATH and the standard Windows installation directory. Run from the repository root as a regular user.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe scripts/demo.py --test
+.\.venv\Scripts\python.exe scripts/demo.py
+```
+
+Open [the helpdesk](http://127.0.0.1:8000). Stop with Ctrl+C. Each invocation creates a fresh temporary cluster on loopback port 55453 with random credentials. Tickets disappear on exit. No existing database or API key is needed. The launcher forces offline mode. On Linux use python3.11 and .venv/bin/python with PostgreSQL binaries on PATH.
+
+## Docker Compose and Gemini
+
+Use Docker with Compose v2, Python for the configuration helper, and a free port 8000. The first command generates random local credentials and refuses to overwrite .env.
+
+```sh
+python scripts/configure.py
+docker compose up --build -d
+docker compose logs setup
+docker compose ps
+```
+
+Wait for setup to load seven sections. Open the same URL. The database stays on the private Compose network. Stop with `docker compose down`. The named volume retains credentials and tickets. Keep the same .env with that volume.
+
+For live retrieval, edit the ignored .env locally. Set `MODE=gemini` and fill GEMINI_API_KEY. Use a key with access to [Gemini Embedding 2](https://ai.google.dev/gemini-api/docs/embeddings) and [Gemini 3.6 Flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash), or configure compatible model IDs. Requests may incur charges. Run `docker compose down` and `docker compose up --build -d` to re-ingest. Check the setup log and ask “How do I reset my password?” Expect the IT Guide citation. If setup fails, check key permissions, model availability and quotas. Restore offline mode and repeat the restart to operate without Gemini. The application does not silently substitute offline answers during outages.
+
+Only fictional policy text and recognized policy questions go to Gemini. Browser speech services may transmit audio separately. Do not submit real employee data, passwords or secrets.
+
+## Walk through the code
+
+```mermaid
+flowchart TD
+  UI[Text or reviewed voice transcript] --> API[FastAPI validation]
+  API --> G[LangGraph scope and injection checks]
+  G --> I{Full question matches an intent?}
+  I -->|Policy| R[Section lookup or Gemini embedding and pgvector top 3]
+  R --> V[Reviewed text match and optional Gemini support decision]
+  I -->|Employee or draft| C[Allowlisted MCP client]
+  F[Explicit confirmation with single-use token] --> C
+  C --> S[FastMCP stdio subprocess]
+  S --> D[(PostgreSQL with row security)]
+  D --> T[Validated structured result]
+  V --> A[Exact passage or fixed answer template]
+  T --> A
+  I -->|No| U[Unavailable]
+  G -->|Blocked| B[Refusal]
+  A --> O[Validate citations and redact PII]
+  U --> O
+  B --> O
+  O --> X[Text and optional browser speech]
+```
+
+1. Start in [app/graph.py](app/graph.py). Each request builds fresh state. [app/safety.py](app/safety.py) normalizes input, rejects suspicious instructions and requires an entire supported question pattern to match before retrieval or a tool call. An unknown modifier such as “roll over” makes the request unavailable.
+2. Follow [app/ingest.py](app/ingest.py) and [app/rag.py](app/rag.py). Each Markdown H2 becomes a chunk with document, section, text and embedding model metadata. Reviewed document hashes live in [approved.json](policies/approved.json). Review policy changes and the corresponding hashes together. Re-ingestion replaces the corpus atomically. Offline mode reads the requested section by name. Live mode stores 768-dimensional vectors and ranks by cosine distance. The requested section must occur in the top three and match the checked-in source. Gemini returns a structured support decision. The graph renders the exact passage and checks the citation again.
+3. Trace “What is my leave balance?” from [client.py](app/client.py) through [contracts.py](app/contracts.py) into [server.py](app/server.py). Each operation starts a private standalone `python -m app.server` process, initializes an MCP session and calls one tool. The graph never queries employee tables. The stdio child receives tool credentials and database coordinates. Its SQL is fixed and parameterized. Tool output must match a strict schema.
+4. Review [schema.sql](db/schema.sql) and [seed.sql](db/seed.sql). PostgreSQL roles separate ingestion, policy lookup and employee tools. Fixed E001 authorization is enforced in the MCP server and row policies. A second employee tests isolation. Never attach this demo to a production database.
+5. Try “Open a VPN ticket”. The prepare tool stores a draft with a random five-minute token. The interface shows the exact category-specific description. Only the confirmation endpoint invokes create_ticket. It consumes the draft and inserts a ticket in one transaction. Replays fail. Cancel discards the UI control and leaves the draft to expire. No unrestricted descriptions, SQL, model-generated commands or shell tools.
+
+## API and voice
+
+| Route | Purpose |
+| --- | --- |
+| GET / and /docs | Chat interface and FastAPI documentation |
+| GET /health | Process and retrieval mode, without dependency checks |
+| POST /chat | JSON `{"text":"How do I connect to VPN?"}`, up to 320 characters |
+| POST /confirm | JSON with the token returned by a draft, after explicit confirmation |
+| POST /transcribe | Up to 10 seconds of mono 16 kHz signed 16-bit little-endian PCM, application/octet-stream. Returns editable text only |
+
+Chat returns status, answer, citations and an optional draft token. Refusals and unavailable answers use HTTP 200. Invalid chat input returns 422. Dependency failures and unusable confirmations return 503 with a generic message. Verify ticket state with IT if a response was lost.
+
+Enable **Read aloud** before sending. **Mic** uses browser speech recognition where available. **Local mic** captures audio in the browser and sends a short clip to the local PocketSphinx decoder. Click Finish, review the transcript and press Send. Both routes use the same chat validation. Stop speech cancels playback. Use localhost or HTTPS, grant microphone access and use text if speech is unsupported or inaccurate. English recognition quality varies.
+
+## Verification
+
+[Actual 15-question evaluation](EVALUATION.md) includes expected behavior, response, citation, verdict and reason. All 15 passed in offline mode using the FastAPI test client, real PostgreSQL and MCP. This is a small acceptance set for the supported wording.
+
+| Check | Observed result |
+| --- | --- |
+| Native Python 3.11.9 and PostgreSQL 18.6, scripts/demo.py --test | 25 passed, 1 skipped because native pgvector was absent. 15/15 evaluation questions passed |
+| Separate test_vector_path run | 1 passed on temporary PGlite with pgvector, using fixture embeddings and a stub support decision |
+| Google SDK contract | Local HTTP fixture exercised batched embedding serialization and structured inference parsing. No live Gemini call |
+| Chrome on localhost | Mobile-width citation rendered. Confirming a device ticket created ticket #1 in a disposable database |
+| Voice | Browser Web Speech recognition returned no transcript. Local mic with synthetic WAV input transcribed “what is my department”. MCP returned “Your department is Engineering.” Browser synthesis emitted its end event. Human microphone and audible playback remain to be checked |
+| Packaging | pip check passed. Linux x86-64 wheels downloaded for the pins. Docker build, Compose startup and hosted CI remain unverified |
+
+Run `python -m pytest -q -rs` without a database for unit tests. For integration use the native command above or these commands on a disposable **offline** Compose instance. The integration suite writes a ticket and temporarily replaces policy rows for the vector fixture.
+
+```sh
+docker compose run --rm --no-deps -e INTEGRATION=1 setup python -m pytest -q -rs
+docker compose exec -T api python -m tests.evaluate
+docker compose cp api:/desk/EVALUATION.md EVALUATION.md
+```
+
+The [workflow](.github/workflows/tests.yml) builds Compose with temporary credentials, checks HTTP health and runs the suite and evaluation. No cloud key is required.
+
+## Limits and next steps
+
+- This is a single-principal local demo. Everyone with access is E001. Add authenticated sessions, per-user database policy context, rate limits and audit trails before deployment.
+- The request grammar prioritizes precision. Paraphrases, multipart requests and other languages may be rejected. Extend it using labeled false negatives. The injection patterns alone cannot identify every attack. The main protections are constrained routing, approved evidence and fixed capabilities.
+- Redaction covers employee-style IDs, email and phone-like strings. It cannot identify arbitrary personal details. Reviewed source control and strict output types are essential. Compromise of both policy files and the approval manifest defeats document validation.
+- A new MCP process per operation costs startup time. A supervised connection pool would need explicit identity isolation. The API launches the server and therefore holds its tool credential.
+- The model judges evidence only. It cannot write policy prose or invoke tools. Validate real retrieval recall, refusal rates, cost and latency on unseen questions before expanding scope.
+
+## AI assistance
+
+OpenAI Codex assisted with architecture, implementation, synthetic policies, tests, debugging and documentation. This project should be reviewed and explained by the applicant. See the [walkthrough checklist](WALKTHROUGH.md).

@@ -1,0 +1,21 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  helpdesk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate disposable credentials
+        run: |
+          for key in POSTGRES_PASSWORD TOOL_PASSWORD READER_PASSWORD; do
+            echo "$key=$(openssl rand -hex 24)" >> .env
+          done
+      - run: docker compose up --build -d
+      - run: curl --fail --retry 10 --retry-connrefused http://127.0.0.1:8000/health
+      - run: docker compose run --rm --no-deps -e INTEGRATION=1 setup python -m pytest -q -rs
+      - run: docker compose exec -T api python -m tests.evaluate
+      - if: always()
+        run: docker compose down -v

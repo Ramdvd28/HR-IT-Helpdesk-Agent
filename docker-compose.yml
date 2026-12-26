@@ -1,0 +1,40 @@
+x-runtime: &runtime
+  DB_HOST: db
+  TOOL_PASSWORD: ${TOOL_PASSWORD:?Set TOOL_PASSWORD in .env}
+  READER_PASSWORD: ${READER_PASSWORD:?Set READER_PASSWORD in .env}
+  MODE: ${MODE:-offline}
+  CHAT_MODEL: ${CHAT_MODEL:-gemini-3.6-flash}
+  EMBED_MODEL: ${EMBED_MODEL:-gemini-embedding-2}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: helpdesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - deskdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d helpdesk"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  setup:
+    build: .
+    environment:
+      <<: *runtime
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh","-ec","python -m app.seed && python -m app.ingest"]
+  api:
+    build: .
+    environment: *runtime
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+volumes:
+  deskdata:

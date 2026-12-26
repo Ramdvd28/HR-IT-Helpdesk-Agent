@@ -1,0 +1,23 @@
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f4;color:#172f3c;font:16px/1.55 system-ui}
+main{max-width:800px;margin:auto;height:100dvh;display:flex;flex-direction:column;background:white}
+header,footer{padding:20px 5%;border-block:1px solid #e6ecee}
+header,.bar,form{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header span{color:#08736c;font-size:24px}
+section{overflow:auto;flex:1;padding:3% 5%}
+h1{letter-spacing:-1px;margin-bottom:0}
+p,small,#state,.bar{color:#496371}
+small{display:block;font-size:13px}
+button,input{font:inherit;padding:10px 14px;border-radius:12px;border:1px solid #cfddde;color:inherit;background:white}
+button{cursor:pointer;font-size:14px;font-weight:600}
+button:hover{background:#edf9f8}
+button:disabled{opacity:.55;cursor:default}
+article{background:#f2f6f7;padding:15px 18px;border-radius:16px;margin:18px 0;max-width:88%;width:fit-content;overflow-wrap:anywhere}
+article small{color:#09675f;margin-top:10px;font-weight:600}
+.user,#send{background:#075f5b;color:white;margin-left:auto}
+.error,.refused,.unavailable{background:#fff3df;color:#794316}
+#examples button,article button{margin:4px 6px 0 0}
+#state,.bar{font-size:14px;margin:8px 0}
+form input{flex:1;min-width:70px}
+#stop{border:none}
+input:focus-visible,button:focus-visible{outline:3px solid #569fbd}
