@@ -14,8 +14,13 @@ jobs:
             echo "$key=$(openssl rand -hex 24)" >> .env
           done
       - run: docker compose up --build -d
-      - run: curl --fail --retry 10 --retry-connrefused http://127.0.0.1:8000/health
+      - name: Wait for FastAPI to accept requests
+        run: |
+          curl --fail --silent --show-error --retry 30 --retry-all-errors \
+            --retry-delay 2 --max-time 5 http://127.0.0.1:8000/health
       - run: docker compose run --rm --no-deps -e INTEGRATION=1 setup python -m pytest -q -rs
       - run: docker compose exec -T api python -m tests.evaluate
+      - if: failure()
+        run: docker compose logs --tail 80 api setup
       - if: always()
         run: docker compose down -v
